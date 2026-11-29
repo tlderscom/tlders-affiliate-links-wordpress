@@ -1,6 +1,7 @@
 <?php
 namespace TLDers\Links;
 
+use TLDers\Core\Features;
 use TLDers\Core\Module as Base;
 use TLDers\Core\Plugin;
 use WP_Post;
@@ -21,7 +22,7 @@ final class Module extends Base {
 	}
 
 	public function version(): string {
-		return '0.1.0';
+		return '0.2.0';
 	}
 
 	public function description(): string {
@@ -34,6 +35,23 @@ final class Module extends Base {
 
 	protected function menu_title(): string {
 		return __( 'Link Settings', 'tlders-affiliate-links' );
+	}
+
+	public function free_features(): array {
+		return array(
+			__( 'Cloaked /go/ links with 301, 302 or 307 redirects', 'tlders-affiliate-links' ),
+			__( 'nofollow, sponsored and new-tab defaults per link', 'tlders-affiliate-links' ),
+			__( 'Click tracking with bot filtering, top links report', 'tlders-affiliate-links' ),
+			__( 'Shortcode and tracked links for every TLDers plugin', 'tlders-affiliate-links' ),
+		);
+	}
+
+	public function pro_features(): array {
+		return array(
+			'links.geo'     => array( 'label' => __( 'Geo-targeted redirects', 'tlders-affiliate-links' ), 'description' => __( 'Send visitors from chosen countries to a different destination, such as a local store or program.', 'tlders-affiliate-links' ) ),
+			'links.split'   => array( 'label' => __( 'A/B split testing', 'tlders-affiliate-links' ), 'description' => __( 'Rotate several destination URLs on one link, with weights, and compare their clicks.', 'tlders-affiliate-links' ) ),
+			'links.reports' => array( 'label' => __( 'Click reports and CSV export', 'tlders-affiliate-links' ), 'description' => __( 'Clicks per day, top links, top referring sites and A/B results for 7 to 365 days, with CSV export.', 'tlders-affiliate-links' ) ),
+		);
 	}
 
 	public function settings_fields(): array {
@@ -129,13 +147,24 @@ final class Module extends Base {
 			return;
 		}
 
-		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
-		if ( ! ( $this->setting( 'skip_bots' ) && self::is_bot( $ua ) ) && ! ( is_user_logged_in() && current_user_can( 'edit_posts' ) ) ) {
+		$ua      = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
+		$counted = ! ( $this->setting( 'skip_bots' ) && self::is_bot( $ua ) ) && ! ( is_user_logged_in() && current_user_can( 'edit_posts' ) );
+		if ( $counted ) {
 			Clicks::record( $post->ID );
 		}
 
 		$status = (int) ( get_post_meta( $post->ID, '_tlders_redirect', true ) ?: $this->setting( 'redirect' ) );
-		$url    = (string) apply_filters( 'tlders_link_destination', $url, $post );
+		/**
+		 * Change where a link sends this visitor (TLDers Pro uses it for geo-targeting and A/B splits).
+		 *
+		 * @param string  $url     Destination.
+		 * @param WP_Post $post    Link.
+		 * @param bool    $counted Whether this click was counted (not a bot, not an editor).
+		 */
+		$url = (string) apply_filters( 'tlders_link_destination', $url, $post, $counted );
+		if ( ! in_array( strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) ), array( 'http', 'https' ), true ) ) {
+			$url = (string) get_post_meta( $post->ID, '_tlders_url', true ); // A filter can never turn a link into javascript: or data:.
+		}
 
 		nocache_headers();
 		header( 'X-Robots-Tag: noindex, nofollow', true );
@@ -185,8 +214,15 @@ final class Module extends Base {
 			<tr><th><?php esc_html_e( 'Shortcode', 'tlders-affiliate-links' ); ?></th>
 				<td><code>[tlders_link slug="<?php echo esc_html( $post->post_name ); ?>"]<?php echo esc_html( $post->post_title ); ?>[/tlders_link]</code></td></tr>
 			<?php endif; ?>
+			<?php
+			/** Extra rows for the link editor (TLDers Pro adds geo-targeting and A/B rows here). */
+			do_action( 'tlders_link_meta_box_rows', $post );
+			?>
 		</table>
 		<?php
+		if ( ! Features::can_use( 'links.geo' ) && ! Features::can_use( 'links.split' ) ) {
+			echo '<p class="description">' . Features::badge() . ' ' . esc_html__( 'Geo-targeted redirects and A/B split testing are available with TLDers Pro.', 'tlders-affiliate-links' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=tlders-free-vs-pro' ) ) . '">' . esc_html__( 'View Pro features', 'tlders-affiliate-links' ) . '</a></p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- badge() is static markup.
+		}
 	}
 
 	public function save_meta( int $post_id, WP_Post $post ): void {
@@ -211,6 +247,9 @@ final class Module extends Base {
 			wp_update_post( array( 'ID' => $post_id, 'post_name' => wp_unique_post_slug( $slug, $post_id, $post->post_status, self::CPT, 0 ) ) );
 			add_action( 'save_post_' . self::CPT, array( $this, 'save_meta' ), 10, 2 );
 		}
+
+		/** After a link's fields are saved (nonce and capability already checked). */
+		do_action( 'tlders_link_saved', $post_id );
 	}
 
 	public function columns( array $cols ): array {
@@ -248,6 +287,9 @@ final class Module extends Base {
 	}
 
 	protected function render_settings_extra(): void {
+		if ( Features::can_use( 'links.reports' ) ) {
+			echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=tlders-link-reports' ) ) . '">' . esc_html__( 'Open click reports', 'tlders-affiliate-links' ) . '</a></p>';
+		}
 		echo '<h2>' . esc_html__( 'Top links — last 30 days', 'tlders-affiliate-links' ) . '</h2>';
 		$rows = Clicks::top( 30 );
 		if ( ! $rows ) {
@@ -263,6 +305,9 @@ final class Module extends Base {
 			printf( '<tr><td><a href="%s">%s</a></td><td>%d</td><td>%d</td></tr>', esc_url( get_edit_post_link( $post ) ), esc_html( $post->post_title ), (int) $row->clicks, (int) $row->uniques );
 		}
 		echo '</tbody></table>';
+		if ( ! Features::can_use( 'links.reports' ) ) {
+			echo Features::locked( 'links.reports' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in locked().
+		}
 	}
 
 	/* ------------------------------------------------------------ Shortcode */

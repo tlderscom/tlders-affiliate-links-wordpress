@@ -3,7 +3,7 @@
  * Plugin Name:       TLDers Affiliate Link Manager
  * Plugin URI:        https://tlders.com/
  * Description:       Cloaked affiliate links (/go/slug), redirect types, rel attributes and click tracking. Shortcode: [tlders_link slug="..."]text[/tlders_link]
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Requires Plugins:  tlders-core
@@ -19,6 +19,10 @@ require_once __DIR__ . '/src/Clicks.php';
 add_action(
 	'tlders_core_loaded',
 	static function (): void {
+		if ( version_compare( TLDERS_CORE_VERSION, '0.3.0', '<' ) ) {
+			add_action( 'admin_notices', static fn() => print '<div class="notice notice-error"><p>' . esc_html__( 'TLDers Affiliate Link Manager needs TLDers Core 0.3.0 or newer. Please update TLDers Core.', 'tlders-affiliate-links' ) . '</p></div>' );
+			return;
+		}
 		require_once __DIR__ . '/src/Module.php';
 		( new TLDers\Links\Module( __FILE__ ) )->boot();
 	}
