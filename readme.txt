@@ -2,10 +2,10 @@
 Contributors: tlders
 Tags: affiliate links, link cloaking, redirect, click tracking, pretty links
 Requires at least: 6.5
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 8.0
 Requires Plugins: tlders-core
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,6 +36,9 @@ Deleting the plugin keeps your links and click log unless you tick **Delete a TL
 This plugin does not contact any external service. Visitors are redirected to the destination URLs you enter.
 
 == Changelog ==
+
+= 0.2.1 =
+* Tested with WordPress 7.1. Code fixes found by Plugin Check.
 
 = 0.2.0 =
 * Free vs Pro: Pro feature declarations, plus hooks for the link editor and destination.

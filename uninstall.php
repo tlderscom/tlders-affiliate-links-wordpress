@@ -16,9 +16,9 @@ if ( ! get_option( 'tlders_delete_data' ) ) {
 }
 
 global $wpdb;
-$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s", 'tlders_link' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-foreach ( $ids as $id ) {
-	wp_delete_post( (int) $id, true );
+$tlders_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s", 'tlders_link' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+foreach ( $tlders_ids as $tlders_id ) {
+	wp_delete_post( (int) $tlders_id, true );
 }
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}tlders_link_clicks" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 delete_option( 'tlders_links' );

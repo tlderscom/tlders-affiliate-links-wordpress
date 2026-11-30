@@ -63,8 +63,8 @@ final class Clicks {
 	/** @return array<int, object{link_id:int,clicks:int,uniques:int}> */
 	public static function top( int $days = 30, int $limit = 50 ): array {
 		global $wpdb;
-		$table = self::table();
-		return (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$table = self::table(); // The site's table prefix plus a fixed name; values below go through prepare().
+		return (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$wpdb->prepare(
 				"SELECT link_id, COUNT(*) AS clicks, COUNT(DISTINCT visitor) AS uniques FROM {$table} WHERE clicked_at >= %s GROUP BY link_id ORDER BY clicks DESC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ),
