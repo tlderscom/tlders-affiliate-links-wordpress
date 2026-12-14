@@ -22,7 +22,7 @@ final class Module extends Base {
 	}
 
 	public function version(): string {
-		return '0.2.1';
+		return '0.2.2';
 	}
 
 	public function description(): string {
@@ -221,7 +221,7 @@ final class Module extends Base {
 		</table>
 		<?php
 		if ( ! Features::can_use( 'links.geo' ) && ! Features::can_use( 'links.split' ) ) {
-			echo '<p class="description">' . Features::badge() . ' ' . esc_html__( 'Geo-targeted redirects and A/B split testing are available with TLDers Pro.', 'tlders-affiliate-links' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=tlders-free-vs-pro' ) ) . '">' . esc_html__( 'View Pro features', 'tlders-affiliate-links' ) . '</a></p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- badge() is static markup.
+			echo wp_kses_post( '<p class="description">' . Features::badge() . ' ' . esc_html__( 'Geo-targeted redirects and A/B split testing are available with TLDers Pro.', 'tlders-affiliate-links' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=tlders-free-vs-pro' ) ) . '">' . esc_html__( 'View Pro features', 'tlders-affiliate-links' ) . '</a></p>' );
 		}
 	}
 
@@ -306,7 +306,7 @@ final class Module extends Base {
 		}
 		echo '</tbody></table>';
 		if ( ! Features::can_use( 'links.reports' ) ) {
-			echo Features::locked( 'links.reports' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in locked().
+			echo wp_kses( Features::locked( 'links.reports' ), \TLDers\Core\Module::allowed_html() );
 		}
 	}
 
@@ -317,7 +317,7 @@ final class Module extends Base {
 		$post = $atts['id'] ? get_post( (int) $atts['id'] ) : get_page_by_path( sanitize_title( $atts['slug'] ), OBJECT, self::CPT );
 
 		if ( ! $post || self::CPT !== $post->post_type || 'publish' !== $post->post_status ) {
-			return $content ? do_shortcode( $content ) : '';
+			return self::kses( $content ? do_shortcode( $content ) : '' );
 		}
 
 		$rel = array();
